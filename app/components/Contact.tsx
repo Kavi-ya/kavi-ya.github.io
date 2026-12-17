@@ -1,229 +1,199 @@
 'use client';
 
-import { useRef, useState, useEffect } from 'react';
+import { useRef, useState } from 'react';
 import emailjs from '@emailjs/browser';
+import { EncryptionLockScene } from './three';
+import { Panel, SectionHeader } from './ui/Console';
+import { profile, socials } from '../data/portfolio';
+
+// EmailJS configuration (public, client-side keys)
+const SERVICE_ID = 'service_nm63n0n';
+const TEMPLATE_ID = 'template_iiohxyi';
+const PUBLIC_KEY = 'Kepv455SPYPiCZp4Y';
+
+const generateAuthCode = () => {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  let code = '';
+  for (let i = 0; i < 16; i++) {
+    if (i > 0 && i % 4 === 0) code += '-';
+    code += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return code;
+};
+
+type State = { kind: '' | 'encrypting' | 'sending' | 'success' | 'error'; auth?: string };
 
 export default function Contact() {
   const form = useRef<HTMLFormElement>(null);
-  const [status, setStatus] = useState<React.ReactNode>('');
-  const [statusType, setStatusType] = useState<'success' | 'error' | '' | 'encrypting'>('');
+  const [state, setState] = useState<State>({ kind: '' });
   const [progress, setProgress] = useState(0);
+  const [copied, setCopied] = useState(false);
 
-  // EmailJS Configuration
-  const SERVICE_ID = 'service_nm63n0n';
-  const TEMPLATE_ID = 'template_iiohxyi';
-  const PUBLIC_KEY = 'Kepv455SPYPiCZp4Y'; // Replace with your actual public key
-
-  const generateAuthCode = () => {
-    const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-    let code = "";
-    for (let i = 0; i < 16; i++) {
-      if (i > 0 && i % 4 === 0) code += "-";
-      code += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-    return code;
-  };
-
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text).then(() => {
-      // You would typically show a toast here, but for now we'll rely on the existing UI structure
-      alert('Email copied to clipboard!');
+  const copyEmail = () => {
+    navigator.clipboard.writeText(profile.email).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
     });
   };
 
   const sendEmail = (e: React.FormEvent) => {
     e.preventDefault();
-
     if (!form.current) return;
 
-    setStatus('ENCRYPTING MESSAGE...');
-    setStatusType('encrypting');
+    setState({ kind: 'encrypting' });
     setProgress(0);
 
-    // Simulate encryption progress
-    let currentProgress = 0;
-    const encryptionInterval = setInterval(() => {
-      currentProgress += 5;
-      setProgress(currentProgress);
+    // simulated encryption progress, then the real send
+    let p = 0;
+    const iv = setInterval(() => {
+      p += 5;
+      setProgress(p);
+      if (p < 100) return;
+      clearInterval(iv);
+      setState({ kind: 'sending' });
 
-      if (currentProgress >= 100) {
-        clearInterval(encryptionInterval);
-        setStatus('TRANSMITTING SECURE MESSAGE...');
+      const data = new FormData(form.current!);
+      const authCode = generateAuthCode();
+      const params = {
+        from_name: data.get('from_name'),
+        from_email: data.get('from_email'),
+        subject: data.get('subject'),
+        message: data.get('message'),
+        timestamp: new Date().toISOString(),
+        user: 'IT24102083',
+        auth_code: authCode,
+      };
 
-        const formData = new FormData(form.current!);
-        const authCode = generateAuthCode();
-
-        const templateParams = {
-          from_name: formData.get('from_name'),
-          from_email: formData.get('from_email'),
-          subject: formData.get('subject'),
-          message: formData.get('message'),
-          timestamp: new Date().toISOString(),
-          user: "IT24102083",
-          auth_code: authCode
-        };
-
-        emailjs.send(SERVICE_ID, TEMPLATE_ID, templateParams, PUBLIC_KEY)
-          .then(() => {
-            const successMessage = (
-              <div className="success-message" style={{ position: 'relative', zIndex: 1000 }}>
-                <i className="fas fa-check-circle"></i>
-                <div>
-                  <h3>TRANSMISSION SUCCESSFUL</h3>
-                  <p>Your message has been securely sent to kavindusahansilva@gmail.com. Encryption verified.</p>
-                  <div className="verification-code">AUTH-CODE: {authCode}</div>
-                </div>
-              </div>
-            );
-            setStatus(successMessage);
-            setStatusType('success');
-            form.current?.reset();
-            setTimeout(() => {
-              setStatus('');
-              setStatusType('');
-            }, 8000);
-          })
-          .catch((error) => {
-            console.error('Email send error:', error);
-            const errorMessage = (
-              <div className="error-message" style={{ position: 'relative', zIndex: 1000 }}>
-                <i className="fas fa-exclamation-triangle"></i>
-                <div>
-                  <h3>EMAIL SERVICE UNAVAILABLE</h3>
-                  <p>Secure mail service not available. Please try contacting directly at:</p>
-                  <p className="error-code">kavindusahansilva@gmail.com</p>
-                  <button type="button" onClick={() => copyToClipboard('kavindusahansilva@gmail.com')} className="copy-email-btn">
-                    <i className="fas fa-copy"></i> Copy Email
-                  </button>
-                </div>
-              </div>
-            );
-            setStatus(errorMessage);
-            setStatusType('error');
-            setTimeout(() => {
-              setStatus('');
-              setStatusType('');
-            }, 10000);
-          });
-      }
+      emailjs
+        .send(SERVICE_ID, TEMPLATE_ID, params, PUBLIC_KEY)
+        .then(() => {
+          setState({ kind: 'success', auth: authCode });
+          form.current?.reset();
+          setTimeout(() => setState({ kind: '' }), 8000);
+        })
+        .catch((err) => {
+          console.error('Email send error:', err);
+          setState({ kind: 'error' });
+          setTimeout(() => setState({ kind: '' }), 10000);
+        });
     }, 50);
   };
 
+  const busy = state.kind === 'encrypting' || state.kind === 'sending';
+
   return (
-    <section id="contact" className="contact">
+    <section id="contact" className="section contact">
       <div className="container">
-        <h2 className="section-title">Secure Communication Channel</h2>
-        <div className="contact-content">
-          <div className="contact-info" data-aos="fade-right" data-aos-delay="300">
-            <div className="contact-item">
-              <i className="fas fa-map-marker-alt"></i>
-              <div>
-                <h3>Location</h3>
-                <p>Homagama, Sri Lanka</p>
-              </div>
-            </div>
-            <div className="contact-item">
-              <i className="fas fa-envelope"></i>
-              <div>
-                <h3>Email</h3>
-                <p>kavindusahansilva@gmail.com</p>
-              </div>
-            </div>
-            <div className="contact-item">
-              <i className="fas fa-phone"></i>
-              <div>
-                <h3>Phone</h3>
-                <p>+94 701 296 488</p>
-              </div>
-            </div>
+        <SectionHeader index="06" title="Secure Channel" command="ssh -i ~/.ssh/recruiter kavindu@soc" description="Have a role, project or CTF team in mind? Open a channel." />
 
-            <div className="download-resume">
-              <a href="KavinduSahan_CV.pdf" className="btn primary" download>
-                <i className="fas fa-file-download"></i> Download Resume
-              </a>
-            </div>
+        <div className="contact-grid">
+          <div className="contact-side">
+            <Panel title="handshake.vis" status="ok" statusText="TLS 1.3" bodyClassName="lock-body" data-aos="fade-up">
+              <EncryptionLockScene className="scene-lock" />
+            </Panel>
 
-            <div className="social-links">
-              <a href="https://github.com/kavi-ya" target="_blank" rel="noopener noreferrer" title="GitHub"><i className="fab fa-github"></i></a>
-              <a href="https://www.linkedin.com/in/kavindu-sahan-silva" target="_blank" rel="noopener noreferrer" title="LinkedIn"><i className="fab fa-linkedin-in"></i></a>
-              <a href="https://www.instagram.com/kavi_y.a/" target="_blank" rel="noopener noreferrer" title="Instagram"><i className="fab fa-instagram"></i></a>
-              <a href="https://discord.com/users/gxkavindu" target="_blank" rel="noopener noreferrer" title="Discord"><i className="fab fa-discord"></i></a>
-            </div>
+            <Panel title="cat /etc/contact" status="info" statusText="PUBLIC" data-aos="fade-up" data-aos-delay="80">
+              <ul className="contact-list">
+                <li>
+                  <i className="fas fa-envelope" />
+                  <div>
+                    <span className="mono-label">email</span>
+                    <a href={`mailto:${profile.email}`}>{profile.email}</a>
+                  </div>
+                  <button type="button" className="icon-btn small" onClick={copyEmail} aria-label="Copy email address">
+                    <i className={copied ? 'fas fa-check' : 'far fa-copy'} />
+                  </button>
+                </li>
+                <li>
+                  <i className="fas fa-phone" />
+                  <div>
+                    <span className="mono-label">phone</span>
+                    <a href={`tel:${profile.phone.replace(/\s/g, '')}`}>{profile.phone}</a>
+                  </div>
+                </li>
+                <li>
+                  <i className="fas fa-map-marker-alt" />
+                  <div>
+                    <span className="mono-label">location</span>
+                    <span>{profile.location}</span>
+                  </div>
+                </li>
+              </ul>
+              <div className="social-row">
+                {socials.map((s) => (
+                  <a key={s.name} href={s.href} target="_blank" rel="noopener noreferrer" aria-label={s.name} title={s.name}>
+                    <i className={s.icon} />
+                  </a>
+                ))}
+              </div>
+              {copied && <p className="copied-note">✓ email copied to clipboard</p>}
+            </Panel>
           </div>
 
-          <div className="contact-form" data-aos="fade-left" data-aos-delay="400">
-            <div className="form-header">
-              <div className="terminal-bar">
-                <div className="terminal-buttons">
-                  <span></span>
-                  <span></span>
-                  <span></span>
-                </div>
-                <div className="terminal-title">secure_message.sh</div>
-              </div>
-            </div>
+          <Panel title="secure_message.sh" status={state.kind === 'error' ? 'crit' : 'ok'} statusText={state.kind === 'error' ? 'FAILED' : 'READY'} className="msg-panel" data-aos="fade-up" data-aos-delay="120">
+            <form ref={form} onSubmit={sendEmail} className="term-form">
+              <label>
+                <span>
+                  <b>$</b> identity
+                </span>
+                <input type="text" name="from_name" placeholder="Your name" required />
+              </label>
+              <label>
+                <span>
+                  <b>$</b> comm_channel
+                </span>
+                <input type="email" name="from_email" placeholder="you@domain.com" required />
+              </label>
+              <label>
+                <span>
+                  <b>$</b> subject
+                </span>
+                <input type="text" name="subject" placeholder="Message subject" required />
+              </label>
+              <label>
+                <span>
+                  <b>$</b> payload
+                </span>
+                <textarea name="message" rows={6} placeholder="Your secure message..." required />
+              </label>
 
-            <form ref={form} onSubmit={sendEmail} id="contactForm">
-              <div className="form-group">
-                <label htmlFor="from_name">IDENTITY:</label>
-                <input
-                  type="text"
-                  id="from_name"
-                  name="from_name"
-                  placeholder="Your Name"
-                  required
-                />
-              </div>
-              <div className="form-group">
-                <label htmlFor="from_email">COMM CHANNEL:</label>
-                <input
-                  type="email"
-                  id="from_email"
-                  name="from_email"
-                  placeholder="your.email@domain.com"
-                  required
-                />
-              </div>
-              <div className="form-group">
-                <label htmlFor="subject">SUBJECT:</label>
-                <input
-                  type="text"
-                  id="subject"
-                  name="subject"
-                  placeholder="Message Subject"
-                  required
-                />
-              </div>
-              <div className="form-group">
-                <label htmlFor="message">ENCRYPTED MESSAGE:</label>
-                <textarea
-                  id="message"
-                  name="message"
-                  placeholder="Your secure message..."
-                  required
-                ></textarea>
-              </div>
-
-              {statusType === 'encrypting' && (
-                <div className="encryption-status" style={{ position: 'relative', zIndex: 1000, marginBottom: '1rem' }}>
-                  <div className="encryption-progress" style={{ width: '100%', height: '4px', background: 'rgba(255,255,255,0.1)', overflow: 'hidden' }}>
-                    <div className="encryption-bar" style={{ width: `${progress}%`, height: '100%', background: 'var(--primary-color)', transition: 'width 0.05s linear' }}></div>
+              {busy && (
+                <div className="tx-status" aria-live="polite">
+                  <div className="tx-bar">
+                    <span style={{ width: `${progress}%` }} />
                   </div>
-                  <div className="encryption-text" style={{ fontSize: '0.8rem', marginTop: '0.5rem', fontFamily: 'monospace', color: 'var(--primary-color)' }}>{status}</div>
+                  <p>{state.kind === 'encrypting' ? `encrypting payload… ${progress}%` : 'transmitting secure message…'}</p>
                 </div>
               )}
 
-              {(statusType === 'success' || statusType === 'error') && (
-                <div id="form-status" className={statusType} style={{ marginBottom: '1rem' }}>
-                  {status}
+              {state.kind === 'success' && (
+                <div className="tx-result ok" aria-live="polite">
+                  <i className="fas fa-check-circle" />
+                  <div>
+                    <strong>TRANSMISSION SUCCESSFUL</strong>
+                    <p>Your message was delivered. Thanks, I&apos;ll get back to you soon.</p>
+                    <code>AUTH-CODE: {state.auth}</code>
+                  </div>
                 </div>
               )}
 
-              <button type="submit" className="btn primary w-full" disabled={statusType === 'encrypting'}>
-                <i className="fas fa-lock"></i> TRANSMIT SECURE MESSAGE
+              {state.kind === 'error' && (
+                <div className="tx-result crit" aria-live="polite">
+                  <i className="fas fa-exclamation-triangle" />
+                  <div>
+                    <strong>MAIL SERVICE UNAVAILABLE</strong>
+                    <p>
+                      Please email me directly at <a href={`mailto:${profile.email}`}>{profile.email}</a>.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
+                <i className="fas fa-lock" /> {busy ? 'transmitting…' : 'transmit --encrypted'}
               </button>
             </form>
-          </div>
+          </Panel>
         </div>
       </div>
     </section>

@@ -1,8 +1,6 @@
-import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
-import MatrixBackground from "./components/MatrixBackground";
-import CyberBackground from "./components/CyberBackground";
 import TitleAnimation from "./components/TitleAnimation";
 import CustomCursor from "./components/CustomCursor";
 import CustomContextMenu from "./components/CustomContextMenu";
@@ -10,13 +8,8 @@ import ServiceWorkerRegister from "./components/ServiceWorkerRegister";
 import StylesheetLoader from "./components/StylesheetLoader";
 import dynamic from "next/dynamic";
 
-// Lazy load heavy animation components
+// Lazy load the matrix rain so it never blocks first paint
 const MatrixBackgroundDynamic = dynamic(() => import("./components/MatrixBackground"), {
-  ssr: false,
-  loading: () => null,
-});
-
-const CyberBackgroundDynamic = dynamic(() => import("./components/CyberBackground"), {
   ssr: false,
   loading: () => null,
 });
@@ -24,12 +17,24 @@ const CyberBackgroundDynamic = dynamic(() => import("./components/CyberBackgroun
 const inter = Inter({
   subsets: ["latin"],
   display: "swap",
-  preload: true,
+  variable: "--font-sans",
+});
+
+const mono = JetBrains_Mono({
+  subsets: ["latin"],
+  display: "swap",
+  weight: ["400", "500", "700"],
+  variable: "--font-mono",
 });
 
 export const metadata: Metadata = {
-  title: "Kavindu - Cyber Security Portfolio",
-  description: "Cyber Security Portfolio of Kavindu",
+  title: "Kavindu Sahan Silva · Cyber Security Portfolio",
+  description:
+    "Cyber security undergraduate at SLIIT: penetration testing, network security, CTFs and defensive tooling such as Rampart, a FortiGate security dashboard.",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#05080a",
 };
 
 export default function RootLayout({
@@ -38,24 +43,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" data-theme="dark" className={`dark ${inter.variable} ${mono.variable}`}>
       <head>
-        {/* DNS Prefetch for external resources */}
         <link rel="dns-prefetch" href="https://cdnjs.cloudflare.com" />
-        <link rel="dns-prefetch" href="https://fonts.googleapis.com" />
-        <link rel="dns-prefetch" href="https://fonts.gstatic.com" />
         <link rel="dns-prefetch" href="https://unpkg.com" />
-        
-        {/* Preconnect to critical origins */}
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
       </head>
-      <body className={inter.className}>
+      <body>
         <TitleAnimation />
-        <div className="cyber-overlay"></div>
-        <div className="matrix-pattern"></div>
+        <div className="crt-overlay" aria-hidden="true" />
         <MatrixBackgroundDynamic />
-        <CyberBackgroundDynamic />
         <CustomCursor />
         <CustomContextMenu />
         <StylesheetLoader />
